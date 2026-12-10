@@ -43,3 +43,17 @@ forward-compatible with the account-deactivation schema migration in PR #88.
 Feature PRs must not add their own JWT parsing, signature verification, user
 lookup, or account-active checks. They must use this middleware and keep
 resource-specific tenant membership and role checks in their services.
+
+## Onboarding account and invitation flows
+
+- `POST /api/v1/auth/register` creates a user after validating the name, email,
+  and password, hashes the password, and returns a short-lived bearer token.
+- `POST /api/v1/auth/login` returns the same generic 401 message for an unknown
+  email and an incorrect password.
+- Protected organization and project routes use the shared `requireAuth`
+  middleware and check membership before reading or changing tenant data.
+- Organization invitations are generated as random, single-use tokens. Only a
+  SHA-256 digest is stored; the invitation expires after seven days and can be
+  accepted only by an authenticated account with the invited email address.
+- The invitation endpoint returns a shareable link. Email delivery is not
+  configured in this repository.

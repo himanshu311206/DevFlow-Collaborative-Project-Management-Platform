@@ -1,8 +1,29 @@
-import { Link, Route, Routes } from 'react-router-dom';
+import { useState } from 'react';
+import { Link, Navigate, Route, Routes, useLocation } from 'react-router-dom';
+import AuthPage from './auth/AuthPage.jsx';
+import { clearAccessToken, hasAccessToken } from './api/client.js';
+import OnboardingPage from './onboarding/OnboardingPage.jsx';
+import {
+  InvitationAcceptPage,
+  InvitePage,
+  OrganizationPage,
+  ProjectPage
+} from './workspace/WorkspacePages.jsx';
 
 function Home() {
+  const [authenticated, setAuthenticated] = useState(hasAccessToken());
+
   return <main className="shell">
-    <nav className="nav"><Link className="brand" to="/">◈ DevFlow</Link><span className="nav-note">Team workspace</span></nav>
+    <nav className="nav">
+      <Link className="brand" to="/">◈ DevFlow</Link>
+      {authenticated ? <div className="nav-actions">
+        <Link className="nav-note" to="/onboarding">Getting started</Link>
+        <button className="nav-note nav-button" type="button" onClick={() => { clearAccessToken(); setAuthenticated(false); }}>Sign out</button>
+      </div> : <div className="nav-actions">
+        <Link className="nav-note" to="/login">Sign in</Link>
+        <Link className="nav-note" to="/register">Create account</Link>
+      </div>}
+    </nav>
     <section className="hero">
       <p className="eyebrow">COLLABORATE · PLAN · DELIVER</p>
       <h1>Make teamwork<br /><span>flow naturally.</span></h1>
@@ -14,6 +35,25 @@ function Home() {
   </main>;
 }
 
+function ProtectedRoute({ children }) {
+  const location = useLocation();
+  if (!hasAccessToken()) {
+    const next = `${location.pathname}${location.search}`;
+    return <Navigate to={`/login?next=${encodeURIComponent(next)}`} replace />;
+  }
+  return children;
+}
+
 export default function App() {
-  return <Routes><Route path="/" element={<Home />} /><Route path="*" element={<Home />} /></Routes>;
+  return <Routes>
+    <Route path="/" element={<Home />} />
+    <Route path="/login" element={<AuthPage mode="login" />} />
+    <Route path="/register" element={<AuthPage mode="register" />} />
+    <Route path="/onboarding" element={<ProtectedRoute><OnboardingPage /></ProtectedRoute>} />
+    <Route path="/organizations/new" element={<ProtectedRoute><OrganizationPage /></ProtectedRoute>} />
+    <Route path="/projects/new" element={<ProtectedRoute><ProjectPage /></ProtectedRoute>} />
+    <Route path="/team/invite" element={<ProtectedRoute><InvitePage /></ProtectedRoute>} />
+    <Route path="/invitations/accept" element={<ProtectedRoute><InvitationAcceptPage /></ProtectedRoute>} />
+    <Route path="*" element={<Home />} />
+  </Routes>;
 }

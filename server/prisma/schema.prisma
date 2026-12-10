@@ -8,21 +8,23 @@ datasource db {
 }
 
 model User {
-  id                 String              @id @default(uuid())
-  name               String
-  username           String?             @unique
-  email              String              @unique
-  passwordHash       String
-  isActive           Boolean             @default(true)
-  deactivatedAt      DateTime?
-  createdAt          DateTime            @default(now())
-  updatedAt          DateTime            @updatedAt
-  memberships        Membership[]
-  tasksCreated       Task[]              @relation("TaskCreator")
-  tasksAssigned      Task[]              @relation("TaskAssignee")
-  tasksDeleted       Task[]              @relation("TaskDeleter")
-  passwordResetTokens PasswordResetToken[]
-  auditLogs           AuditLog[]
+  id                   String               @id @default(uuid())
+  name                 String
+  username             String?              @unique
+  email                String               @unique
+  passwordHash         String
+  isActive             Boolean              @default(true)
+  deactivatedAt        DateTime?
+  onboardingDismissedAt DateTime?
+  createdAt            DateTime             @default(now())
+  updatedAt            DateTime             @updatedAt
+  memberships          Membership[]
+  tasksCreated         Task[]               @relation("TaskCreator")
+  tasksAssigned        Task[]               @relation("TaskAssignee")
+  tasksDeleted         Task[]               @relation("TaskDeleter")
+  invitationsSent      Invitation[]         @relation("InvitationCreator")
+  passwordResetTokens  PasswordResetToken[]
+  auditLogs            AuditLog[]
 }
 
 model Organization {
@@ -34,6 +36,7 @@ model Organization {
   updatedAt   DateTime     @updatedAt
   memberships Membership[]
   projects    Project[]
+  invitations Invitation[]
   auditLogs   AuditLog[]
 }
 
@@ -59,6 +62,22 @@ model Membership {
   organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
 
   @@unique([userId, organizationId])
+}
+
+model Invitation {
+  id             String       @id @default(uuid())
+  organizationId String
+  invitedById    String
+  email          String
+  tokenHash      String       @unique
+  expiresAt      DateTime
+  acceptedAt     DateTime?
+  createdAt      DateTime     @default(now())
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  invitedBy      User         @relation("InvitationCreator", fields: [invitedById], references: [id], onDelete: Cascade)
+
+  @@index([organizationId, email])
+  @@index([expiresAt])
 }
 
 model Project {

@@ -24,12 +24,13 @@ flowchart TD
     E --> F[Restore npm cache]
     F --> G[Install npm workspaces]
     G --> H[Backend syntax check]
-    H --> I[Prisma schema validation]
-    I --> J[Backend API tests]
-    J --> K[Build React client]
-    K --> L{Checks successful?}
-    L -->|Yes| M[Green CI result]
-    L -->|No| N[Failed run and logs]
+    H --> I[Prisma validation and client generation]
+    I --> J[Apply migrations to clean PostgreSQL]
+    J --> K[Backend and frontend tests]
+    K --> L[Build React client]
+    L --> M{Checks successful?}
+    M -->|Yes| N[Green CI result]
+    M -->|No| O[Failed run and logs]
 ```
 
 ## Workflow steps
@@ -37,11 +38,12 @@ flowchart TD
 1. **Checkout:** fetches the source revision being validated using `actions/checkout@v7`.
 2. **Node setup:** configures Node.js 20 using `actions/setup-node@v7`.
 3. **npm cache:** restores npm's package-download cache from `~/.npm` using `actions/cache@v5`.
-4. **Dependency installation:** runs `npm install --no-audit --no-fund` at the repository root. npm installs the root workspace and the `client` and `server` workspaces.
+4. **Dependency installation:** runs `npm ci --no-audit --no-fund` at the repository root using the committed workspace lockfile.
 5. **Backend syntax check:** runs `npm run check -w server`. The current server script invokes `node --check src/server.js`.
-6. **Prisma schema validation:** runs `npm run db:validate -w server` with a placeholder PostgreSQL URL. Prisma checks schema syntax and consistency; this step does not connect to or migrate a database.
-7. **Backend tests:** runs `npm run test -w server`, which uses Node's built-in test runner.
-8. **Frontend build:** runs `npm run build -w client`, which invokes the Vite production build.
+6. **Prisma validation and generation:** validates the schema and generates the Prisma client.
+7. **Migration check:** applies committed migrations to a clean PostgreSQL service.
+8. **Tests:** runs the backend Node test suite and the frontend Vitest component suite.
+9. **Frontend build:** runs `npm run build -w client`, which invokes the Vite production build.
 
 Any non-zero command exit code fails the job. Developers can inspect the failed step's logs in the Actions run.
 
@@ -59,19 +61,20 @@ The test imports the Express app and starts it on port `0`, allowing the operati
 
 ## Dependency caching and lockfile
 
-The workflow caches only npm's download cache (`~/.npm`), not `node_modules` or generated build output. The cache key includes the operating system, Node.js major version, and hashes of the root, client, and server package manifests. A restore prefix allows npm to reuse compatible downloaded packages after manifest changes.
+The workflow caches only npm's download cache (`~/.npm`), not `node_modules` or generated build output. The cache key includes the operating system, Node.js major version, lockfile, and workspace manifests. A restore prefix allows npm to reuse compatible downloaded packages after manifest changes.
 
-At the time this workflow was added, the repository did not have a committed root npm lockfile, so the workflow uses `npm install`. If maintainers add and commit a root `package-lock.json`, consider switching to `npm ci` and keying the cache against the lockfile.
+The workflow caches npm's package downloads and keys the cache against the committed root `package-lock.json` and workspace manifests. `npm ci` provides a reproducible installation and fails if the lockfile and manifests disagree.
 
 ## Run checks locally
 
 Run these commands from the repository root:
 
 ```bash
-npm install --no-audit --no-fund
+npm ci --no-audit --no-fund
 npm run check -w server
 npm run db:validate -w server
 npm run test -w server
+npm run test -w client
 npm run build -w client
 ```
 
@@ -83,7 +86,7 @@ set DATABASE_URL=postgresql://ci:ci@localhost:5432/devflow?schema=public
 npm run db:validate -w server
 ```
 
-Prisma validation does not run migrations and does not require a live database connection.
+Schema validation does not itself connect to a database. CI separately applies migrations to its disposable PostgreSQL service.
 
 ## Security and reliability
 
@@ -100,7 +103,7 @@ The original hosted workflow run #10 passed the pipeline with the original three
 
 The feature-branch `push` trigger has been verified by the hosted run. The `pull_request` trigger targeting `main` is configured but cannot be exercised for this introducing PR until the workflow is present on the upstream base branch; subsequent PRs can verify it after merge.
 
-The current API suite contains five API tests. The repository does not currently define an ESLint script/configuration or a comprehensive integration/end-to-end suite, so this workflow does not claim to provide those checks.
+The current API suite contains five API tests, and the client has focused onboarding component tests. The repository does not currently define an ESLint script/configuration or a comprehensive end-to-end suite, so this workflow does not claim to provide those checks.
 
 ## Related report
 

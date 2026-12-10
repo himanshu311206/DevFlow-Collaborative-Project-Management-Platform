@@ -14,16 +14,35 @@ A student-built project management SaaS using **React + Node.js + Express + Post
 Node.js 20+, npm 10+, Docker Desktop (recommended).
 
 ## Quick start
-
 1. Copy the root `.env.example` to `.env` and set a local PostgreSQL password; copy `server/.env.example` to `server/.env` and use matching database credentials (see [docs/ENVIRONMENT.md](docs/ENVIRONMENT.md)).
 2. Start PostgreSQL only: `docker compose up -d postgres`.
 3. Install dependencies: `npm install`.
 4. Generate Prisma client and migrate: `npm run db:generate && npm run db:migrate`.
-5. Start both apps: `npm run dev`.
+5. In PowerShell, point the frontend API client at Express and start both apps:
+   ```powershell
+   $env:VITE_API_BASE_URL="http://localhost:5000/api/v1"
+   npm run dev
+   ```
 
 Frontend: http://localhost:5173  
 API base for new routes: http://localhost:5000/api/v1  
 Health: http://localhost:5000/api/v1/health (legacy alias: /api/health)
+
+## First-run onboarding
+
+Open **Getting started** in the top navigation to see server-backed organization,
+project, and teammate progress. Dismissing the checklist is saved to your account
+and can be reversed from the onboarding page. The versioned API client reads the
+bearer token from browser session storage key `devflow.accessToken`. Set
+`VITE_API_BASE_URL` when the API is hosted at a different origin; it should point
+to the `/api/v1` base.
+
+Create an account or sign in from the home page. Organizations, projects, and
+invitations are created through authenticated versioned API routes. Invitations
+are seven-day, single-use links bound to the invited email; no email provider is
+configured, so the inviter shares the link manually. New accounts must use a
+password with at least 12 characters, including uppercase, lowercase, a number,
+and a symbol.
 
 ## API versioning
 
@@ -195,4 +214,3 @@ If tables already exist but Prisma migration history has not been recorded, veri
 schema exactly matches the canonical baseline before marking it applied. A maintainer may then run
 `npx prisma migrate resolve --applied 0_init` from the server workspace. Never mark an
 incompatible schema as applied, reset production data, or delete migration records blindly.
-
